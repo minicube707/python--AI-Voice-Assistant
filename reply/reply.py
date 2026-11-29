@@ -32,6 +32,8 @@ def extract_reply(text: str) -> Command:
                 status="ok"
             )
 
+    return Command(status="error")
+
 
 def reply_to_the_quote(
     command: Command,
