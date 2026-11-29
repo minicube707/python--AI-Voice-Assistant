@@ -28,19 +28,23 @@ def handle_music_controls(command: Command, player: MusicPlayer) -> dict:
 
 def handle_play_music(command: Command, player: MusicPlayer, tts: TextToSpeech) -> dict:
 
-    type_playing = command.argument['annonce']['type_playing']
-    requested_item = command.argument['annonce']['requested_item']
-    type_source = command.argument['annonce']['type_source']
-    context_item = command.argument['annonce']['context_item']
+    if command.status == "ok" and command.argument['replay']:
+        if player.last_command is None:
+            tts.speak_french("Désolé, je n'ai rien à rejouer")
+            return {"status": "ignored", "reason": "nothing to replay"}
 
-    title = None
-    album = None
+        command = player.last_command
+
+    annonce = command.argument.get("annonce", {})
+
+    type_playing = annonce.get("type_playing")
+    requested_item = annonce.get("requested_item")
+    type_source = annonce.get("type_source")
+    context_item = annonce.get("context_item")
+
+    title = requested_item if type_playing == "title" else None
+    album = requested_item if type_playing == "album" else None
     artist = None
-
-    if type_playing == 'title':
-        title = requested_item
-    elif type_playing == 'album':
-        album = requested_item
     
     if type_source == 'album':
         album = context_item
@@ -48,9 +52,6 @@ def handle_play_music(command: Command, player: MusicPlayer, tts: TextToSpeech) 
         artist = context_item
 
     if command.status == "ok":
-        if command.argument['replay']:
-            command = player.last_command
-
         player.pause()
 
         tts.announce_play_music(
@@ -69,14 +70,12 @@ def handle_play_music(command: Command, player: MusicPlayer, tts: TextToSpeech) 
             artist
         )
 
-        resume_music = False
-        if player._is_playing:
-            resume_music = True
+        was_playing = player._is_playing
 
         player.pause()
         tts.speak_french("Désolé, je n'ai pas trouve la musique")
 
-        if resume_music:
+        if was_playing:
             player.resume()
 
         return {
@@ -90,19 +89,39 @@ def handle_exit_command(tts: TextToSpeech):
 
 
 def handle_reply(command: Command, player: MusicPlayer, tts: TextToSpeech) -> dict:
-    return reply_to_the_quote(command, player, tts)
+
+    if command.status == "ok":
+        return reply_to_the_quote(command, player, tts)
+
+    logger.warning(
+        "Aucune citation trouvé pour text=%s",
+        command.text
+    )
+
+    was_playing = player._is_playing
+
+    player.pause()
+    tts.speak_french("Désolé, je ne connais pas cette citation")
+
+    if was_playing:
+        player.resume()
+
+    return {"status": "ignored", "reason": f"citation non supporté: {command.intent}"}
 
 
 def handle_error(command: Command,player: MusicPlayer, tts: TextToSpeech) -> dict:
 
-    resume = False
-    if player._is_playing:
-        resume = True
+    was_playing = player._is_playing
     
+    logger.warning(
+        "Aucune intent trouvé pour text=%s",
+        command.text
+    )
+
     player.pause()
     tts.speak_french("Désolé, je n'ai pas compris votre requête")
     
-    if resume:
+    if was_playing:
         player.resume()
     
     return {"status": "ignored", "reason": f"intent non supporté: {command.intent}"}
@@ -114,16 +133,29 @@ def handle_ai_agent(command: Command,
         ai_agent: AIAgent
     ) -> dict:
     
-    answer = ai_agent.call_agent(command.argument['query'])
+    try:
+        answer = ai_agent.call_agent(command.argument['query'])
+    except Exception as e:
+        logger.exception("Désolé, je n'arrive pas à joindre l'agent: %s", e)
+        was_playing = player._is_playing
 
-    resume = False
-    if player._is_playing:
-        resume = True
+        player.pause()
+        tts.speak_french("Désolé, je n'arrive pas à joindre l'agent")
+
+        if was_playing:
+            player.resume()
+
+        return {
+            "status": "error",
+            "reason": "Can't connect to the agent"
+        }
+
+    was_playing = player._is_playing
     
     player.pause()
     tts.speak_french(answer)
 
-    if resume:
+    if was_playing:
         player.resume()
 
     return {
