@@ -46,7 +46,11 @@ def scan_audio_files(
                 continue
             
             # Reading metadata
-            audio = File(path, easy=True)
+            try:
+                audio = File(path, easy=True)
+            except Exception:
+                print(f"Error: Can't parse the file ({path})")
+                continue
 
             track_number = 0
 
