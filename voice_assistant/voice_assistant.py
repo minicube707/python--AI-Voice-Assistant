@@ -350,9 +350,8 @@ class VoiceAssistant:
 
                 self.logger.info("🔔 Wake word detected (%s)", triggered)
 
-                resume_music = False
-                if self.player._is_playing:
-                    resume_music = True
+                was_playing = self.player._is_playing
+                if was_playing:
                     self.player.pause()
 
                 activation_sound.play_activation_sound()
@@ -361,14 +360,17 @@ class VoiceAssistant:
 
                 activation_sound.play_deactivation_sound()
 
-                if resume_music:
+                if was_playing:
                     self.player.resume()
 
                 if audio.size == 0:
                     self.logger.info("No audio captured.")
                     continue
 
-                self.process_audio(audio)
+                try:
+                    self.process_audio(audio)
+                except Exception:
+                    self.logger.exception("Command failed")
 
         except KeyboardInterrupt:
             self.logger.info("Stop requested by the user.")
