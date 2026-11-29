@@ -55,7 +55,7 @@ class MusicPlayer:
 
         self._media_list_player.play()
         self._is_playing = True
-        self.last_command = list_song.copy()
+        self.last_command = command
 
         return {
             "status": "playing",

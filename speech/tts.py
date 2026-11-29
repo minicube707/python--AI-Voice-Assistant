@@ -140,5 +140,7 @@ class TextToSpeech:
             segments.extend([("l'album", "fr"), (album, "en")])
         elif artist:
             segments.extend([("du", "fr"), (artist, "en")])
+        else:
+            segments.append(("votre musique en mode aléatoire", "fr"))
 
         self.speak_mixed(segments)

@@ -8,6 +8,9 @@ information such as music titles and artist names. It handles text
 normalization, keyword matching, noise removal, and metadata completion.
 """
 
+import random
+import re
+
 from rapidfuzz import fuzz, process
 
 from music.music_player.find_track import find_track
@@ -65,6 +68,13 @@ NOISE_WORD = [
     "moi",
     "s il te plait",
 ]
+
+# Whole words only: "moi" must not be removed from inside "moins" or "mois"
+NOISE_PATTERN = re.compile(rf"\b(?:{'|'.join(NOISE_WORD)})\b")
+
+# Other ways to ask for music. Only removed at the beginning of the sentence,
+# so that a title containing one of these words is left untouched.
+LEADING_REQUEST = re.compile(r"^(je veux ecouter|peux tu mettre|passe)\b")
 
 
 def create_unique_list(catalog: list[dict], key: str) -> list[str]:
@@ -413,6 +423,37 @@ def update_item(
     return type_playing, requested_item, type_source, context_item
 
 
+def shuffle_library(catalog: list[dict]) -> Command:
+    """Returns a command that plays the whole library in a random order.
+
+    Args:
+        catalog (list[dict]): List of dictionnary containing local music.
+
+    Returns:
+        Command: The command, with status "not_found" if the library is empty.
+    """
+
+    annonce = {
+        'type_playing': 'library',
+        'requested_item': '',
+        'type_source': '',
+        'context_item': ''
+    }
+
+    if not catalog:
+        return Command(argument={'annonce': annonce}, status='not_found')
+
+    return Command(
+        argument={
+            # random.sample returns a copy: the catalog keeps its order
+            'list_song': random.sample(catalog, len(catalog)),
+            'replay': False,
+            'annonce': annonce
+        },
+        status='ok',
+    )
+
+
 def extract_play_music(catalog: list[dict], sentence: str) -> Command:
     """Extracts music information from a sentence.
 
@@ -438,10 +479,11 @@ def extract_play_music(catalog: list[dict], sentence: str) -> Command:
     )
 
     #Remove the noisy world, that doesn't help to find the track
-    for mot in NOISE_WORD:
-        sentence = sentence.replace(mot, '')
-    
-    sentence = sentence.strip().split(' ')
+    sentence = NOISE_PATTERN.sub('', sentence)
+
+    sentence = LEADING_REQUEST.sub('', sentence.strip())
+
+    sentence = sentence.split()
     remove_word(sentence, COMMAND_KEYWORDS )
 
     title = extract_value(sentence, MUSIC_KEYWORDS, CONJUNCTION_WORDS)
@@ -456,6 +498,10 @@ def extract_play_music(catalog: list[dict], sentence: str) -> Command:
     # No keyword at all ("joue X de Y"): split on the conjunction word
     if not requested_item and not context_item:
         requested_item, context_item = find_value(sentence)
+
+    # No title, album or artist named ("mets de la musique"): shuffle everything
+    if not any((title, album, artist, requested_item, context_item)):
+        return shuffle_library(catalog)
 
     title, album, artist = refine_with_catalog(
         catalog,
