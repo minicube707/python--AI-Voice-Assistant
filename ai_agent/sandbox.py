@@ -52,14 +52,14 @@ def run_python_in_sandbox(code: str) -> str:
         IMAGE, "python", "-",            # the code arrives via stdin
     ]
 
-    ensure_docker_running()
-
-    logger.info("Sandbox %s: starting (%d characters of code)", name, len(code))
-    logger.debug("Sandbox %s: code received:\n%s", name, code)
-
-    start = time.perf_counter()
-
     try:
+        ensure_docker_running()
+
+        logger.info("Sandbox %s: starting (%d characters of code)", name, len(code))
+        logger.debug("Sandbox %s: code received:\n%s", name, code)
+
+        start = time.perf_counter()
+
         r = subprocess.run(
             cmd, input=code, capture_output=True, text=True, timeout=TIMEOUT
         )
@@ -75,6 +75,10 @@ def run_python_in_sandbox(code: str) -> str:
     except FileNotFoundError:
         logger.error("Docker not found: is it installed and in the PATH ?")
         return "Docker is not installed or is not running."
+
+    except TimeoutError:
+        logger.error("Timeout: Docker is not responding")
+        return "Docker doesn't response"
 
     except Exception:
         logger.exception("Sandbox %s: unexpected error", name)

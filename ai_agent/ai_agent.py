@@ -50,7 +50,8 @@ class AIAgent:
 
     def call_agent(self, query: str):
 
-        ensure_ollama_running()
+        if self.backend == "ollama":
+            ensure_ollama_running()
 
         result = self.agent.invoke(
             {
