@@ -110,13 +110,13 @@ Run this once, then again whenever you add new songs. The program scans your
 music folder and generates a JSON file in `data/`.
 
 ```powershell
-python main.py --parse
+uv run main.py --parse
 ```
 
 Run this with -f whenever you want to force a full re-parse of your music folder instead of updating the existing data. This regenerates the JSON file in data/ from scratch.
 
 ```powershell
-python main.py --parse -f
+uv run main.py --parse -f
 ```
 
 ### 3. Train the neural models (neural engine / neural extraction only)
@@ -127,9 +127,9 @@ that are **not available until you train them**. If you select one of them in
 the assistant stops at startup with a `Neural model not found` error.
 
 ```powershell
-python main.py --train             # trains every model
-python main.py --train intents     # only the intent classifier (nlp/neural)
-python main.py --train controls    # only the music controls classifier (music/music_controls)
+uv run main.py --train             # trains every model
+uv run main.py --train intents     # only the intent classifier (nlp/neural)
+uv run main.py --train controls    # only the music controls classifier (music/music_controls)
 ```
 
 Training takes a few seconds on CPU. Run it again whenever you edit a dataset
@@ -139,7 +139,7 @@ The default `rules` engine and `rules` extractor need no training.
 ### 4. Start the assistant
 
 ```powershell
-python main.py
+uv run main.py
 ```
 
 Wait until Listen... is displayed in the terminal. Then say **"Hey Jarvis"**, the default pre-trained wake word, followed by your command.
@@ -304,7 +304,7 @@ nlp:
 ```
 
 The `neural` engine detects the intent with a small neural network.
-**Train it first** with `python main.py --train intents` (see [Usage](#3-train-the-neural-models-neural-engine--neural-extraction-only)).
+**Train it first** with `uv run main.py --train intents` (see [Usage](#3-train-the-neural-models-neural-engine--neural-extraction-only)).
 
 ```yaml
 nlp:
@@ -320,7 +320,7 @@ with `music_controls_intent`:
 | Value | Description |
 |---|---|
 | `rules` (default) | Keyword matching. No training required |
-| `neural` | A neural network predicts the action, so it understands more phrasings ("plus fort", "monte un peu le son"...). **Train it first** with `python main.py --train controls` |
+| `neural` | A neural network predicts the action, so it understands more phrasings ("plus fort", "monte un peu le son"...). **Train it first** with `uv run main.py --train controls` |
 
 ```yaml
 nlp:
