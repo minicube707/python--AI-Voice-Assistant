@@ -33,6 +33,15 @@ Install the project dependencies:
 ```powershell
 uv sync
 ```
+
+### Install the OpenWakeWord Model
+
+Once your configuration is ready, run the following command to download and initialize the OpenWakeWord model:
+
+```powershell
+uv run init/init.py
+```
+
 ### Optional: Ollama
 Ollama is only required if you want to use the AI agent with a local model (`ai_agent.backend: "ollama"`, the default). Without it, the assistant still plays and controls your music. If you prefer a cloud backend (Gemini, OpenAI, Anthropic), see [AI agent](#ai-agent) and [Environment variables](#environment-variables-env) instead.
 
@@ -211,6 +220,7 @@ Each folder is a component that can be replaced independently
 | `data/` | JSON file containing all your songs |
 | `exit_command/` | Command to quit the program |
 | `handle/` | Executes the recognized command |
+| `init/` | The programm to download the open wake word models |
 | `log/` | Log files |
 | `music/` | Functions to play and control music (`music_controls/` has a `rules.py` and a `neural.py` extractor) |
 | `neural/` | Shared neural network toolkit (preprocessing, model, trainer, classifier) used by the neural engine and the neural music controls |
