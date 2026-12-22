@@ -206,6 +206,32 @@ You can also stop it at any time from the terminal with `Ctrl+C`.
 
 The list of exit phrases is handled by the `exit_command/` component.
 
+## Tests
+
+Run the whole test suite from the project root:
+
+```powershell
+uv run python .\test.py
+```
+
+| Argument | Description |
+|---|---|
+| `-t NAME`, `--test NAME` | Runs a single test class or a single test method |
+| `-d`, `--display` | Displays the parsing results, along with logs and `print` output |
+| `-v` | Verbose mode: prints the name and status of each test |
+| `-h`, `--help` | Shows the help message |
+
+```powershell
+uv run python .\test.py -v                      # all tests, one line per test
+uv run python .\test.py -t TestMusicFind        # a single class
+uv run python .\test.py -t test_play_music      # a single method
+uv run python .\test.py -t TestMusicFind -d -v  # arguments can be combined
+```
+
+Available test classes: `TestIntentTriggers`, `TestMusicFind`, `TestPlayExtraction`,
+`TestAIAgent`, `TestRunPythonInSandbox`, `TestRobustness`, `TestHandler`, `TestMainLoop`,
+`TestMusicPlayer`, `TestParseFile` and `TestNeural`.
+
 ## Architecture
 
 Each folder is a component that can be replaced independently
