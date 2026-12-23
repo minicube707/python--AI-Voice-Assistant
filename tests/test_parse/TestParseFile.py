@@ -1,15 +1,15 @@
 """The music scan works on a temporary folder, never on the real catalog."""
 
-import json
 import shutil
+import sqlite3
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from parse.parse_file import parse_file
+from parse.parse_file import MUSIC_TABLE, parse_file
 
 
 class TestParseFile(unittest.TestCase):
@@ -21,10 +21,10 @@ class TestParseFile(unittest.TestCase):
         self.addCleanup(temp.cleanup)
 
         self.music = Path(temp.name) / "music"
-        self.catalog = Path(temp.name) / "data" / "catalog.json"
+        self.catalog = Path(temp.name) / "data" / "catalog.db"
         self.music.mkdir()
+        self.catalog.parent.mkdir()
 
-        patch("parse.parse_file.OUTPUT_PATH", self.catalog).start()
         # The fake files have no audio content: metadata reading is faked too
         self.metadata = patch("parse.parse_file.File", return_value=None)
         self.metadata.start()
@@ -37,9 +37,11 @@ class TestParseFile(unittest.TestCase):
 
     def scan(self, force=False):
         with redirect_stdout(StringIO()):
-            parse_file(str(self.music), force=force)
+            parse_file(str(self.catalog), str(self.music), force=force)
 
-        return json.loads(self.catalog.read_text(encoding="utf-8"))
+        with closing(sqlite3.connect(self.catalog)) as conn:
+            conn.row_factory = sqlite3.Row
+            return [dict(row) for row in conn.execute(f"SELECT * FROM {MUSIC_TABLE}")]
 
     def test_artist_and_album_layouts(self):
         self.add("Artiste/Seul.mp3")
@@ -76,7 +78,6 @@ class TestParseFile(unittest.TestCase):
 
     def test_corrupted_catalog_is_rebuilt(self):
         self.add("Artiste/Seul.mp3")
-        self.catalog.parent.mkdir(parents=True)
         self.catalog.write_text("{ broken", encoding="utf-8")
 
         self.assertEqual(len(self.scan()), 1)
@@ -93,6 +94,6 @@ class TestParseFile(unittest.TestCase):
         shutil.rmtree(self.music)
 
         with self.assertRaises(FileNotFoundError):
-            parse_file(str(self.music))
+            parse_file(str(self.catalog), str(self.music))
 
         self.assertFalse(self.catalog.exists())
