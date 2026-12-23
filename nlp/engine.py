@@ -9,14 +9,12 @@ This is the cornerstone of the required modularity: the rest of the app
 that produced it.
 """
 
-import sqlite3
-
 from abc import ABC, abstractmethod
-from pathlib import Path
 from typing import Callable
 
 from nlp.command import Command
 from nlp.utils import normalize, apply_prefix_corrections
+from parse.catalog_db import load_songs
 from music.music_player.extraction import extract_play_music
 from music.music_controls import create_music_controls_intent
 from reply.reply import extract_reply
@@ -40,7 +38,7 @@ class NLPEngine(ABC):
         catalog_path: str | None = None,
         music_controls_intent: str = "rules",
     ):
-        self.catalog = self._load_catalog(catalog_path) if catalog_path else []
+        self.catalog = load_songs(catalog_path) if catalog_path else []
         self._intent_music_controls = create_music_controls_intent(
             music_controls_intent
         )
@@ -52,30 +50,6 @@ class NLPEngine(ABC):
             "reply": self._handle_reply,
             "ai_agent": self._handle_ai_agent,
         }
-
-
-    @staticmethod
-    def _load_catalog(path: str) -> list[dict]:
-        if not path:
-            return []
-
-        p = Path(path)
-
-        if not p.is_file():
-            return []
-
-        conn = sqlite3.connect(path)
-        conn.row_factory = sqlite3.Row
-        c = conn.cursor()
-        c.execute('SELECT * FROM "MusicCatalogDB"')
-        result = c.fetchall()
-        c.close
-        conn.close()
-
-        data = []
-        for row in result:
-            data.append(dict(row))
-        return data
 
 
     @abstractmethod

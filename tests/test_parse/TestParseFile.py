@@ -9,7 +9,8 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
-from parse.parse_file import MUSIC_TABLE, parse_file
+from parse.catalog_db import MUSIC_TABLE
+from parse.parse_file import parse_file
 
 
 class TestParseFile(unittest.TestCase):
