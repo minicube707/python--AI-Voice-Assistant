@@ -106,14 +106,13 @@ The assistant cannot start without this file.
 
 ### 2. Index your music
 
-Run this once, then again whenever you add new songs. The program scans your
-music folder and generates a JSON file in `data/`.
+Run this initially and after adding new tracks. The program scans your music folder to update the **SQLite database** in `data/`.
 
 ```powershell
 uv run main.py --parse
 ```
 
-Run this with -f whenever you want to force a full re-parse of your music folder instead of updating the existing data. This regenerates the JSON file in data/ from scratch.
+Run this with -f to force a full re-index of your music folder instead of a standard update. This will **rebuild the database** in `data/` from scratch.
 
 ```powershell
 uv run main.py --parse -f
@@ -243,7 +242,7 @@ Each folder is a component that can be replaced independently
 | `ai_agent/` | AI agent that answers your questions |
 | `audio/` | Microphone capture + wake word detection (openWakeWord) |
 | `config/` | Configuration files to customize the assistant's behavior |
-| `data/` | JSON file containing all your songs |
+| `data/` | SQLite database containing your entire music library |
 | `exit_command/` | Command to quit the program |
 | `handle/` | Executes the recognized command |
 | `init/` | The programm to download the open wake word models |
