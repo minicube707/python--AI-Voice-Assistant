@@ -9,7 +9,6 @@ Typical resource usage: a few milliseconds of CPU time,
 """
 
 from __future__ import annotations
-import json
 import re
 
 from nlp.engine import NLPEngine
