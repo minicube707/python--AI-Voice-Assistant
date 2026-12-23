@@ -11,7 +11,7 @@ logger = logging.getLogger("ai_agent")
 
 def ensure_ollama_running(timeout: int = 10):
 
-    url = "http://localhost:11434/api/tags"
+    url = "http://127.0.0.1:11434/api/tags"
 
     # Check if Ollama is already responding
     try:

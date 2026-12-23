@@ -2,12 +2,14 @@ from nlp.command import Command
 from nlp.rules.intent import AI_AGENT_TRIGGERS
 
 from langchain.agents import create_agent
+from langchain.messages import AIMessage
 from ai_agent.tools import search_tool, wiki_tool, get_weather
 from ai_agent.sandbox import run_python_in_sandbox
 from ai_agent.ensure_program_running import ensure_ollama_running
 
 import logging
 import json
+from collections.abc import Iterator
 from pprint import pformat
 from datetime import datetime
 
@@ -48,38 +50,33 @@ class AIAgent:
         )
 
 
-    def call_agent(self, query: str):
+    def call_agent(self, query: str) -> Iterator[str]:
+        """Yield the answer piece by piece, as the model generates it."""
 
         if self.backend == "ollama":
             ensure_ollama_running()
 
-        result = self.agent.invoke(
-            {
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": query,
-                    }
-                ]
-            }
-        )
-        
+        result = {}
+
+        # "messages" gives the tokens, "values" the full state (for the debug log)
+        for mode, data in self.agent.stream(
+            {"messages": [{"role": "user", "content": query}]},
+            stream_mode=["messages", "values"],
+        ):
+            if mode == "values":
+                result = data
+                continue
+
+            message, _metadata = data
+
+            if isinstance(message, AIMessage):
+                if message.text:
+                    yield message.text
+            else:
+                # Tool result: never read aloud, but it ends the current sentence
+                yield "\n"
+
         self.debug_ai_agent(result)
-
-        response = result["messages"][-1]
-        content = response.content
-
-        if isinstance(content, str):
-            return content
-
-        if isinstance(content, list):
-            return "".join(
-                block["text"]
-                for block in content
-                if isinstance(block, dict) and block.get("type") == "text"
-            )
-
-        return str(content)
 
 
     def debug_ai_agent(self, result):
@@ -225,7 +222,8 @@ def set_model(backend: str, model: str):
 
         return ChatOllama(
             model=model,
-            temperature=0
+            temperature=0,
+            reasoning=False,
         )
 
     if backend == "gemini":

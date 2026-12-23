@@ -17,6 +17,7 @@ from exit_command.exit_command import exit_command
 from music.music_controls.music_controls import music_controls
 from music.music_player.music_player import MusicPlayer
 from reply.reply import reply_to_the_quote
+from speech.sentences import split_sentences
 from speech.tts import TextToSpeech
 
 logger = logging.getLogger("handle_command")
@@ -133,13 +134,20 @@ def handle_ai_agent(command: Command,
         ai_agent: AIAgent
     ) -> dict:
     
+    was_playing = player._is_playing
+    player.pause()
+
+    sentences = []
+
     try:
-        answer = ai_agent.call_agent(command.argument['query'])
+        # Each sentence is read while the model generates the next ones
+        for sentence in split_sentences(ai_agent.call_agent(command.argument['query'])):
+            sentences.append(sentence)
+            tts.speak_french(sentence)
+
     except Exception as e:
         logger.exception("Désolé, je n'arrive pas à joindre l'agent: %s", e)
-        was_playing = player._is_playing
 
-        player.pause()
         tts.speak_french("Désolé, je n'arrive pas à joindre l'agent")
 
         if was_playing:
@@ -150,18 +158,13 @@ def handle_ai_agent(command: Command,
             "reason": "Can't connect to the agent"
         }
 
-    was_playing = player._is_playing
-    
-    player.pause()
-    tts.speak_french(answer)
-
     if was_playing:
         player.resume()
 
     return {
         "status": "call_agent",
         "query": command.argument['query'],
-        "answer": answer
+        "answer": " ".join(sentences)
     }
 
 

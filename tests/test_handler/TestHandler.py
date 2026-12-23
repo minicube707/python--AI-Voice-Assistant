@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import numpy as np
+from langchain.messages import AIMessageChunk, ToolMessage
 
 from ai_agent.ai_agent import AIAgent
 from handle.handler_command import handler_command
@@ -144,15 +145,46 @@ class TestHandler(unittest.TestCase):
         self.assertIsInstance(result, dict)
         self.assertTrue(self.player._is_playing)
 
+    def test_agent_answer_is_read_sentence_by_sentence(self):
+        self.agent.call_agent.return_value = iter(
+            ["Il fait", " 18.5 degrés", ". Pre", "nez une", " veste !", " Bonne journée"]
+        )
+
+        result = self.say("demande a ollama la meteo")
+
+        spoken = [call.args[0] for call in self.tts.speak_french.call_args_list]
+        self.assertEqual(
+            spoken, ["Il fait 18.5 degrés.", "Prenez une veste !", "Bonne journée"]
+        )
+        self.assertEqual(result["answer"], " ".join(spoken))
+
+    def test_tool_results_are_not_part_of_the_answer(self):
+        agent = AIAgent.__new__(AIAgent)
+        agent.backend = "gemini"
+        agent.agent = Mock()
+        agent.debug_ai_agent = Mock()
+        state = {"messages": ["full state"]}
+        agent.agent.stream.return_value = [
+            ("messages", (AIMessageChunk("Je regarde"), {})),
+            ("messages", (ToolMessage("raw data", tool_call_id="1"), {})),
+            ("messages", (AIMessageChunk("Il pleut."), {})),
+            ("values", state),
+        ]
+
+        answer = "".join(agent.call_agent("meteo"))
+
+        self.assertEqual(answer, "Je regarde\nIl pleut.")
+        agent.debug_ai_agent.assert_called_once_with(state)
+
     def test_cloud_backend_does_not_start_ollama(self):
         agent = AIAgent.__new__(AIAgent)
         agent.backend = "gemini"
         agent.agent = Mock()
-        agent.agent.invoke.return_value = {"messages": [Mock(content="ok")]}
+        agent.agent.stream.return_value = [("messages", (AIMessageChunk("ok"), {}))]
         agent.debug_ai_agent = Mock()
 
         with patch("ai_agent.ai_agent.ensure_ollama_running") as ensure:
-            self.assertEqual(agent.call_agent("salut"), "ok")
+            self.assertEqual(list(agent.call_agent("salut")), ["ok"])
 
         ensure.assert_not_called()
 
