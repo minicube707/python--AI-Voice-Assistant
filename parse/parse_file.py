@@ -1,15 +1,16 @@
 import os
+from contextlib import closing
 from pathlib import Path
+
 from mutagen import File
 
-import sqlite3
-from sqlite3 import Cursor
-
 from nlp.utils import normalize
+from parse.catalog_db import (
+    artist_folders, count_songs, delete_artist, insert_songs, open_catalog
+)
 
 # Supported audio file extensions (compared in lowercase)
 EXTENSIONS = {".mp3", ".m4a", ".wav", ".flac", ".ogg"}
-MUSIC_TABLE = "MusicCatalogDB"
 
 
 def latest_mtime(artist_dir: Path) -> float:
@@ -28,7 +29,8 @@ def latest_mtime(artist_dir: Path) -> float:
 
 
 def scan_audio_files(
-        conn, c: Cursor, folder: Path, music_dir: Path, artist: str, album: str | None):
+        folder: Path, music_dir: Path, artist: str, album: str | None
+    ) -> list[dict]:
     """Return catalog entries for the audio files located directly in `folder`."""
 
     entries = []
@@ -75,70 +77,28 @@ def scan_audio_files(
     # Sort by track number
     entries.sort(key=lambda song: song["track_number"])
 
-    for entrie in entries:
-        c.execute(
-            f"""
-            INSERT INTO {MUSIC_TABLE} 
-            (title, album, artist, track_number, path)
-            VALUES (:title, :album, :artist, :track_number, :path)
-            """,
-            {
-                'title': entrie["title"],
-                'album': entrie["album"],
-                'artist': entrie["artist"],
-                'track_number': entrie["track_number"],
-                'path': entrie["path"]
-            }
-        )
-
-    conn.commit()
+    return entries
 
 
-def scan_artist(conn, c: Cursor, artist_dir: Path, music_dir: Path):
+def scan_artist(artist_dir: Path, music_dir: Path) -> list[dict]:
     """Scan one artist folder: loose tracks first, then each album subfolder."""
 
     # Normalize the artist name once instead of once per track
     artist = normalize(artist_dir.name)
 
     # Tracks placed directly in the artist folder (no album)
-    scan_audio_files(conn, c, artist_dir, music_dir, artist, album=None)
+    entries = scan_audio_files(artist_dir, music_dir, artist, album=None)
 
     # One level of subfolders = albums (sorted for a deterministic order)
     with os.scandir(artist_dir) as it:
         album_dirs = sorted((Path(e.path) for e in it if e.is_dir()), key=lambda p: p.name)
 
     for album_dir in album_dirs:
-        album = normalize(album_dir.name)
-        scan_audio_files(conn, c, album_dir, music_dir, artist, album)
+        entries += scan_audio_files(album_dir, music_dir, artist, normalize(album_dir.name))
+
+    return entries
 
 
-def create_table(c: Cursor, force: bool):
-    if force:
-        text = ""
-    else:
-        text = "IF NOT EXISTS"
-    
-    c.execute(f"CREATE TABLE {text} {MUSIC_TABLE} (title TEXT, album TEXT, artist TEXT, track_number INTEGER, path TEXT)")
-
-
-def create_cache(c: Cursor):
-    cached: dict[str, list[dict]] = {}
-
-    c.execute(f"SELECT * FROM {MUSIC_TABLE}")
-    data = c.fetchall()
-
-    for m in data:
-        cached.setdefault(Path(m[-1]).parts[0], []).append(dict(m))
-
-    return cached
-
-
-def get_size_DB(c: Cursor):
-    c.execute(f"SELECT COUNT(*) FROM {MUSIC_TABLE}")
-    return c.fetchone()[0]
-
-
-# MAin
 def parse_file(music_db: str, music_path: str, force: bool = False):
     """Build or incrementally update the music catalog.
 
@@ -146,77 +106,34 @@ def parse_file(music_db: str, music_path: str, force: bool = False):
     catalog write are rescanned. Use force=True to ignore the cache and rescan
     everything (e.g. after changing the behavior of `normalize`).
     """
-    
+
     music_dir = Path(music_path)
-    output_path = Path(music_db)
+    db_path = Path(music_db)
 
-    conn = sqlite3.connect(output_path)
-    conn.row_factory = sqlite3.Row
-    c = conn.cursor()
+    # Read before opening the database: a missing music folder must not create
+    # an empty catalog, and opening it could change its modification time
+    # (sorted for a deterministic catalog order)
+    artist_dirs = {d.name: d for d in sorted(music_dir.iterdir(), key=lambda d: d.name) if d.is_dir()}
+    catalog_mtime = db_path.stat().st_mtime if db_path.is_file() else 0.0
 
-    create_table(c, force)
-    
-    catalog_mtime = output_path.stat().st_mtime
-    
-    
-    # Music already parse before store inside the DB
-    cached = create_cache(c)
-    
-    # Sorted for a deterministic catalog order
-    artist_dirs = sorted((d for d in music_dir.iterdir() if d.is_dir()), key=lambda d: d.name)
+    with closing(open_catalog(db_path)) as conn:
+        cached = artist_folders(conn)
+        removed = cached - artist_dirs.keys()
+        to_scan = [
+            name for name, folder in artist_dirs.items()
+            if force or name not in cached or latest_mtime(folder) > catalog_mtime
+        ]
 
-    # Artists present in the cache but no longer on disk
-    removed = set(cached) - {d.name for d in artist_dirs}
+        # Rescanned artists are deleted too, so their songs are never duplicated
+        for name in removed.union(to_scan) & cached:
+            delete_artist(conn, name)
 
-    # Rescan an artist if it is new or if it or any album folder changed
-    # since the last run
-    to_scan = {
-        d.name for d in artist_dirs
-        if d.name not in cached or latest_mtime(d) > catalog_mtime
-    }
+        for name in to_scan:
+            insert_songs(conn, scan_artist(artist_dirs[name], music_dir))
 
-    total = get_size_DB(c)
-
-    # Early exit: nothing changed, no need to rewrite the file
-    if total and not to_scan and not removed:
-
-        print("Catalog is up to date, nothing to do")
-        print(f"{total} tracks -> {output_path}")
-
-        c.close()
-        conn.close()
-        return
-
-    # Merge fresh scans with cached entries
-    for d in artist_dirs:
-        if d.name in to_scan:
-            #New
-            scan_artist(conn, c, d, music_dir)
-    
-        else:
-            # Update
-            c.execute(f"""
-                    UPDATE {MUSIC_TABLE}
-                    (title, album, artist, track_number, path)
-                    SET :title, :album, :artist, :track_number, path
-                    WHERE artist = :name
-                """,
-                {
-                    'title': cached[d.name]['title'],
-                    'album': cached[d.name]['album'],
-                    'artist': cached[d.name]['artist'],
-                    'track_number': cached[d.name]['track_number'],
-                    'path': cached[d.name]['path'],
-                    'name': d.name
-                }
-            )
-    
-    result = c.fetchall()
-    total = get_size_DB(c)
-
-    c.close()
-    conn.close()
+        # Single commit: an interrupted scan leaves the previous catalog intact
+        conn.commit()
+        total = count_songs(conn)
 
     print(f"{len(to_scan)} artist(s) rescanned, {len(removed)} removed")
-    print(f"{total} tracks -> {output_path}")
-         
+    print(f"{total} tracks -> {db_path}")
