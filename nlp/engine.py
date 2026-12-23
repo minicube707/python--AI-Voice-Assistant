@@ -9,9 +9,10 @@ This is the cornerstone of the required modularity: the rest of the app
 that produced it.
 """
 
+import sqlite3
+
 from abc import ABC, abstractmethod
 from pathlib import Path
-import json
 from typing import Callable
 
 from nlp.command import Command
@@ -63,8 +64,18 @@ class NLPEngine(ABC):
         if not p.is_file():
             return []
 
-        with p.open(encoding="utf-8") as file:
-            return json.load(file)
+        conn = sqlite3.connect(path)
+        conn.row_factory = sqlite3.Row
+        c = conn.cursor()
+        c.execute('SELECT * FROM "MusicCatalogDB"')
+        result = c.fetchall()
+        c.close
+        conn.close()
+
+        data = []
+        for row in result:
+            data.append(dict(row))
+        return data
 
 
     @abstractmethod

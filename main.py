@@ -98,7 +98,10 @@ def main():
     # -------------------------------------------------------------
 
     if args.parse:
-        parse_file(cfg["player"]["music_dir"], force=args.force)
+        parse_file(
+            cfg["music_library"]["catalog_path"],
+            cfg["player"]["music_dir"],
+            force=args.force)
         return
 
     # -------------------------------------------------------------

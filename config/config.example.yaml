@@ -46,7 +46,7 @@ tts:
 
 music_library:
   # Simplified local store for the MVP (replaceable by a real library/API)
-  catalog_path: "data/music_catalog.json"
+  catalog_path: "data/music_catalog.db"
 
 
 player:
