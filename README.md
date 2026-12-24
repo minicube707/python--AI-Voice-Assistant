@@ -229,7 +229,7 @@ uv run python .\test.py -t TestMusicFind -d -v  # arguments can be combined
 
 Available test classes: `TestIntentTriggers`, `TestMusicFind`, `TestPlayExtraction`,
 `TestAIAgent`, `TestRunPythonInSandbox`, `TestRobustness`, `TestHandler`, `TestMainLoop`,
-`TestMusicPlayer`, `TestParseFile` and `TestNeural`.
+`TestMusicPlayer`, `TestParseFile`, `TestNeural` and `TestLaunchProgram`.
 
 ## Architecture
 

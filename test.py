@@ -12,6 +12,7 @@ from tests.test_handler.TestHandler import TestHandler, TestMainLoop
 from tests.test_player.TestMusicPlayer import TestMusicPlayer
 from tests.test_parse.TestParseFile import TestParseFile
 from tests.test_neural.TestNeural import TestNeural
+from tests.test_launch_program.TestLaunchProgram import TestLaunchProgram
 
 # tests/
 # ├───  catalog
@@ -59,6 +60,7 @@ def build_test_suite(test_name=None, display_results=False):
         "player": TestMusicPlayer,
         "parse": TestParseFile,
         "neural": TestNeural,
+        "launch_program": TestLaunchProgram,
     }
 
     # Configure l'affichage sans import supplémentaire
