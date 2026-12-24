@@ -13,14 +13,18 @@ from nlp.utils import normalize
 PLAY_MUSIC_TRIGGERS = [
     r"\bmets?(?:-moi)?\b",
     r"\bjoues?(?:-moi)?\b",
-    r"\blance\b",
-    r"\bdemarre\b",
     r"\bje veux ecouter\b",
     r"\bpasse(?:-moi)?\b",
     r"\bencore\b",
     r"\bremets\b",
     r"\brejoue\b",
-    r"\bpeux tu mettre\b"
+    r"\bpeux tu mettre\b",
+    r"\bchanson\b",
+    r"\bmusique\b",
+    r"\btitre\b",
+    r"\balbum\b",
+    r"\bartistes?\b",
+    r"\bgroupe\b",
 ]
 
 # Verbs / phrases that trigger the "music_controls " intent
@@ -51,10 +55,10 @@ LAUNCH_PROGRAM_TRIGGERS = [
 # Future intentions (roadmap): pause_music, next_track, volume_up, ...
 # Simply add an entry here + a dedicated extractor if needed.
 INTENTS = {
+    'launch_program': LAUNCH_PROGRAM_TRIGGERS,
     'music_control': MUSIC_CONTROLE_TRIGGERS,
     'play_music': PLAY_MUSIC_TRIGGERS,
     'exit': EXIT_TRIGGERS,
     'reply': [rf"\b{x['quote']}\b" for x in REPLY()],
     'ai_agent': AI_AGENT_TRIGGERS,
-    'launch_program': LAUNCH_PROGRAM_TRIGGERS
 }

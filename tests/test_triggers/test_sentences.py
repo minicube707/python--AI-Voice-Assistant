@@ -30,4 +30,10 @@ TEST_SENTENCES = {
     "ai_agent": [
         "demande a ollama qui est issac newton",
     ],
+
+    "launch_program": [
+        "lance l application youtube",
+        "mets l application discord",
+        "ouvre l application github avec brave",
+    ],
 }
