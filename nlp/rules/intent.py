@@ -35,7 +35,9 @@ MUSIC_CONTROLE_TRIGGERS = [
     r"\bcontinue\b",
     r"\bson\b",
     r"\bvolume\b",
-    r"\bset\b",   
+    r"\bset\b",  
+    r"\barrete\b",
+    r"\bcoupe\b", 
 ]
 
 EXIT_TRIGGERS = [

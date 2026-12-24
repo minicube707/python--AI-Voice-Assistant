@@ -15,7 +15,7 @@ def extract_music_controls(sentence: str) -> Command:
     if "pause" in sentence:
         return Command(argument={"action": "pause"})
 
-    if "stop" in sentence:
+    if "stop" in sentence or "arrete" in sentence or "coupe" in sentence:
         return Command(argument={"action": "stop"})
 
     if "reprend" in sentence or "reprendre" in sentence or "continue" in sentence:
