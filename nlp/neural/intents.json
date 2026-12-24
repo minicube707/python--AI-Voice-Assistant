@@ -78,6 +78,35 @@
         "Demande à Ollama qu'elle sont les 10 premiers décimales de pi",
         "Demande à Ollama qu'elle sont les nouvelles actuellement"
       ]
+    },
+    {
+      "tag": "launch_program",
+      "patterns": [
+        "Lance l'application Youtube",
+        "Mets l'apllication Youtube",
+        "Ouvre l'apllication Youtube",
+        "Lance l'application Github",
+        "Mets l'apllication Github",
+        "Ouvre l'apllication Github",
+        "Lance l'application Youtube avec Chrome",
+        "Mets l'apllication Youtube avec Chrome",
+        "Ouvre l'apllication Youtube avec Chrome",
+        "Lance l'application Github avec Chrome ",
+        "Mets l'apllication Github avec Chrome" ,
+        "Ouvre l'apllication Github avec Chrome",
+        "Lance l'application Youtube avec Brave",
+        "Mets l'apllication Youtube avec Brave",
+        "Ouvre l'apllication Youtube avec Brave",
+        "Lance l'application Github avec Brave",
+        "Mets l'apllication Github avec Brave",
+        "Ouvre l'apllication Github avec Brave",
+        "Lance l'application Discord",
+        "Mets l'apllication Discord",
+        "Ouvre l'apllication Discord",
+        "Lance l'application VSCoduim",
+        "Mets l'apllication VSCoduim",
+        "Ouvre l'apllication VSCoduim"
+      ]
     }
   ]
 }

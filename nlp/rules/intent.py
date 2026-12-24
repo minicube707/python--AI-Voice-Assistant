@@ -44,6 +44,10 @@ AI_AGENT_TRIGGERS = [
     r"\bdemande a ollama\b",
 ]
 
+LAUNCH_PROGRAM_TRIGGERS = [
+    r"\bapplication\b",
+]
+
 # Future intentions (roadmap): pause_music, next_track, volume_up, ...
 # Simply add an entry here + a dedicated extractor if needed.
 INTENTS = {
@@ -51,5 +55,6 @@ INTENTS = {
     'play_music': PLAY_MUSIC_TRIGGERS,
     'exit': EXIT_TRIGGERS,
     'reply': [rf"\b{x['quote']}\b" for x in REPLY()],
-    'ai_agent': AI_AGENT_TRIGGERS
+    'ai_agent': AI_AGENT_TRIGGERS,
+    'launch_program': LAUNCH_PROGRAM_TRIGGERS
 }

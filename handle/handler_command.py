@@ -19,6 +19,7 @@ from music.music_player.music_player import MusicPlayer
 from reply.reply import reply_to_the_quote
 from speech.sentences import split_sentences
 from speech.tts import TextToSpeech
+from launch_program.launch_program import launch_program
 
 logger = logging.getLogger("handle_command")
 
@@ -168,6 +169,13 @@ def handle_ai_agent(command: Command,
     }
 
 
+def handle_launch_program(command: Command,
+        player: MusicPlayer,
+        tts: TextToSpeech
+    ) -> dict:
+    return launch_program(command, player, tts)
+
+
 def handler_command(
         command: Command,
         player: MusicPlayer,
@@ -201,6 +209,9 @@ def handler_command(
 
     if command.intent == 'ai_agent':
         return handle_ai_agent(command, player, tts, ai_agent)
+
+    if command.intent == 'launch_program':
+        return handle_launch_program(command, player, tts)
 
     return handle_error(command, player, tts)
 

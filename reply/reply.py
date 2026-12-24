@@ -42,7 +42,6 @@ def reply_to_the_quote(
 ) -> dict:
 
     resume = player._is_playing
-
     player.pause()
 
     if command.argument["language"] == "en":

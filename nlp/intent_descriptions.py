@@ -27,4 +27,7 @@ INTENT_DESCRIPTIONS = {
     "ai_agent": (
        "send a request to Ollama"
     ),
+    "launch_program": (
+       "Launch a program or go to a website"
+    ),
 }

@@ -19,7 +19,7 @@ from music.music_player.extraction import extract_play_music
 from music.music_controls import create_music_controls_intent
 from reply.reply import extract_reply
 from ai_agent.ai_agent import extract_ai_agent
-
+from launch_program.launch_program import extract_launch_program
 
 class NLPEngine(ABC):
     """
@@ -49,6 +49,7 @@ class NLPEngine(ABC):
             "exit": self._handle_exit,
             "reply": self._handle_reply,
             "ai_agent": self._handle_ai_agent,
+            "launch_program": self._handle_launch_program,
         }
 
 
@@ -112,3 +113,6 @@ class NLPEngine(ABC):
 
     def _handle_ai_agent(self, text: str) -> Command:
         return extract_ai_agent(text)
+    
+    def _handle_launch_program(self, text: str) -> Command:
+        return extract_launch_program(text)
