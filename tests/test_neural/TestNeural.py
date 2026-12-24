@@ -83,6 +83,8 @@ class TestNeural(unittest.TestCase):
         for sentence, expected in (
             ("volume a 50 %", 50), ("volume a 7 pour cent", 7),
             ("volume a 0", 0), ("monte le son", None), ("", None),
+            ("volume au maximum", 100), ("son a fond", 100),
+            ("volume au minimum", 0),
         ):
             with self.subTest(sentence=sentence):
                 self.assertEqual(extract_volume(sentence), expected)

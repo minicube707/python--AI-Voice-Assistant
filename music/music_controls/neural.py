@@ -4,7 +4,7 @@ from pathlib import Path
 
 from neural.classifier import NeuralClassifier
 from nlp.command import Command
-from music.music_controls.volume import extract_volume
+from music.music_controls.volume import create_volume_command
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -41,9 +41,7 @@ class NeuralMusicControls:
 
         action = prediction.label
 
-        if action == "volume":
-            return Command(
-                argument={"action": "volume", "volume": extract_volume(sentence)}
-            )
+        if action in ("volume", "increase_volume", "decrease_volume"):
+            return create_volume_command(action, sentence)
 
         return Command(argument={"action": action})

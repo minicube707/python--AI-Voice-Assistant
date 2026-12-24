@@ -96,6 +96,13 @@ class TestHandler(unittest.TestCase):
             ("mets le volume a 500", 100),
             ("augmente le son", 60),
             ("baisse le son", 40),
+            ("augmente le son de 30", 80),
+            ("baisse le volume de 20 pour cent", 30),
+            ("augmente le son de 500", 100),
+            ("augmente le volume a 80", 80),
+            ("baisse le volume a 15", 15),
+            ("mets le volume au maximum", 100),
+            ("mets le son au minimum", 0),
         ):
             with self.subTest(sentence=sentence):
                 self.assertEqual(self.say(sentence)["new_volume"], expected)

@@ -1,5 +1,9 @@
 from nlp.command import Command
 from music.music_player.music_player import MusicPlayer
+from music.music_controls.volume import MAX_VOLUME, MIN_VOLUME
+
+# Volume added or removed when the sentence gives no number
+DEFAULT_STEP = 10
 
 def music_player_controls(command: Command, player: MusicPlayer) -> dict:
     """Apply a playback control to the music player.
@@ -62,12 +66,13 @@ def music_volume_controls(command: Command, player: MusicPlayer):
         }
 
     current_volume = music_player.audio_get_volume()
+    step = command.argument.get("step", DEFAULT_STEP)
 
     if action == "decrease_volume":
-        new_volume = max(0, current_volume - 10)
+        new_volume = max(MIN_VOLUME, current_volume - step)
 
     elif action == "increase_volume":
-        new_volume = min(100, current_volume + 10)
+        new_volume = min(MAX_VOLUME, current_volume + step)
 
     elif action == "volume":
         volume = command.argument.get("volume")
@@ -78,7 +83,7 @@ def music_volume_controls(command: Command, player: MusicPlayer):
                 "description": "volume is required",
             }
 
-        new_volume = max(0, min(100, volume))
+        new_volume = max(MIN_VOLUME, min(MAX_VOLUME, volume))
 
     else:
         return {
