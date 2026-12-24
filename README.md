@@ -7,10 +7,11 @@ comfortably on a modest CPU.
 
 - Local wake word detection (openWakeWord)
 - Speech-to-Text (faster-whisper) and Text-to-Speech (Piper)
-- Control of your local music library (play, pause, etc.)
+- Control of your local music library (play, pause, volume...), indexed in a SQLite database
+- Launch applications and open websites by voice
 - Command understanding via rules, or an optional neural / Zero-Shot / Laya engine
 - Music controls (pause, volume...) extracted by rules or by a neural network, selectable in the config
-- Optional AI agent (Ollama, Gemini, OpenAI, Anthropic)
+- Optional AI agent (Ollama, Gemini, OpenAI, Anthropic), whose answer is read aloud sentence by sentence while it is being generated
 
 ## Requirements
 
@@ -71,6 +72,8 @@ ai_agent:
 You do not need to start Ollama yourself: when you ask the agent something, the assistant checks that the Ollama server is running (`http://localhost:11434`) and starts `ollama serve` if needed.
 
 Then say "Hey Jarvis, demande à Ollama ..." followed by your question (see [Available Commands](#available-commands)).
+
+**Note**: the reasoning ("thinking") mode of Ollama models is disabled (`reasoning=False` in `ai_agent/ai_agent.py`), so that the assistant starts speaking much sooner. Complex questions may get less accurate answers.
 
 **Note**: a small model runs on a modest CPU but answers more slowly and less accurately than a larger one. Running model-generated Python code additionally requires [Docker Desktop](#optional-docker-desktop).
 
@@ -135,6 +138,10 @@ Training takes a few seconds on CPU. Run it again whenever you edit a dataset
 (`nlp/neural/intents.json`, `music/music_controls/intents.json`, `reply/reply.json`).
 The default `rules` engine and `rules` extractor need no training.
 
+In `nlp/neural/intents.json`, the `unknown` intent contains everyday sentences that are not commands.
+It prevents an unrelated sentence or a transcription error from triggering an action, such as closing
+the assistant. Add your own sentences to it if some of them are mistaken for commands.
+
 ### 4. Start the assistant
 
 ```powershell
@@ -157,6 +164,32 @@ Ask Jarvis to play an entire album by specifying its title and artist.
 **Example**:
 
 "Hey Jarvis, joue l'album Discovery de Daft Punk."
+
+⏯️ **Control the Music**  
+Ask Jarvis to pause, resume or stop the music, or to change the volume.
+
+| Say | Effect |
+|---|---|
+| "mets la musique en pause" | Pauses the music |
+| "reprends la musique" | Resumes the music |
+| "stop" | Stops the music |
+| "augmente le son", "baisse le son" | Changes the volume by 10 |
+| "monte le son **de** 30", "baisse le volume **de** 20" | Changes the volume by the requested amount |
+| "mets le volume **à** 50 pour cent" | Sets the volume to 50 |
+| "mets le son au maximum", "mets le son au minimum" | Sets the volume to 100 or 0 |
+
+🚀 **Launch an Application or a Website**  
+Ask Jarvis to open an application, or a website in the browser of your choice (Chrome by default).
+Set the path of your programs first (see [Applications and websites](#applications-and-websites)).
+
+**Examples**:
+
+"Hey Jarvis, ouvre l'application Discord."  
+"Hey Jarvis, ouvre l'application YouTube."  
+"Hey Jarvis, ouvre l'application GitHub avec Brave."
+
+With the `rules` engine, the sentence must contain the word "application". The `neural` engine also
+understands shorter sentences, such as "ouvre Discord" or "va sur YouTube".
 
 📚 **Look Up Definitions on Wikipedia**  
 Ask Jarvis to retrieve information from Wikipedia and use Ollama to help explain or summarize it. You can specify the language of the Wikipedia source.
@@ -246,11 +279,12 @@ Each folder is a component that can be replaced independently
 | `exit_command/` | Command to quit the program |
 | `handle/` | Executes the recognized command |
 | `init/` | The programm to download the open wake word models |
-| `log/` | Log files |
+| `launch_program/` | Launches applications and opens websites |
+| `logs/` | Log files |
 | `music/` | Functions to play and control music (`music_controls/` has a `rules.py` and a `neural.py` extractor) |
 | `neural/` | Shared neural network toolkit (preprocessing, model, trainer, classifier) used by the neural engine and the neural music controls |
 | `nlp/` | Understanding: `rules/` (default), `neural/`, `sentiment/` or `laya/` (optional)|
-| `parse/` | Scans your music folder to generate the file stored in `data/` |
+| `parse/` | Scans your music folder (`parse_file.py`) and stores it in the SQLite database of `data/` (`catalog_db.py`) |
 | `reply/` | Predefined sentences the assistant uses to reply |
 | `speech/` | Speech-to-Text (faster-whisper) and Text-to-Speech (Piper) |
 | `voice_assistant` | Entry point that assembles the voice assistant |
@@ -353,7 +387,9 @@ nlp:
   music_controls_intent: "neural"
 ```
 
-In both cases, the volume value ("mets le volume à 50 pour cent") is read with a regular expression.
+In both cases, the value ("mets le volume à 50 pour cent", "monte le son de 30", "au maximum") is read
+with regular expressions, in `music/music_controls/volume.py`. Without a value, the volume changes by
+`DEFAULT_STEP` (10), defined in `music/music_controls/music_controls.py`.
 
 ### AI agent
 
@@ -365,10 +401,32 @@ ai_agent:
   model: "qwen3:1.7b"
 ```
 
+### Applications and websites
+
+Only the programs and websites listed in `launch_program/launch_program.py` can be launched:
+
+| Type | Available |
+|---|---|
+| Applications | Chrome, Brave, Discord, VSCodium |
+| Websites | YouTube, GitHub |
+
+Set the path of each program you use in the `.env` file (see [Environment variables](#environment-variables-env)).
+Websites open in Chrome unless you name another browser, so `CHROME_PATH` is needed to open them.
+If a program is unknown or its path is missing, the assistant tells you.
+
+To add an application:
+
+1. Add its name and pattern to `APPLICATION`, for example `"spotify": r"spotify"`.
+2. Add its path to `.env`, using the same name in uppercase: `SPOTIFY_PATH=...`.
+3. With the `neural` engine, add a few example sentences to the `launch_program` intent of
+   `nlp/neural/intents.json`, then run `uv run main.py --train intents`.
+
+To add a website, add it to `WEBSITE` and follow step 3. Its address must have the form `https://www.<name>.com`.
+
 ## Environment variables (`.env`)
 
-API keys for cloud backends are read from a `.env` file at the project root.
-**Never commit this file**: it contains secrets.
+The API keys of the cloud backends and the paths of your programs are read from a `.env` file at the
+project root. **Never commit this file**: it contains secrets.
 
 1. Copy the example file:
 
@@ -376,7 +434,7 @@ API keys for cloud backends are read from a `.env` file at the project root.
    copy .env.example .env
 ```
 
-2. Fill in only the keys for the backends you use:
+2. Fill in only the keys for the backends you use, and the paths of the programs you want to launch:
 
 ```env
    # Only needed if ai_agent.backend = "gemini"
@@ -387,6 +445,12 @@ API keys for cloud backends are read from a `.env` file at the project root.
 
    # Only needed if ai_agent.backend = "anthropic"
    ANTHROPIC_API_KEY=your_anthropic_key
+
+   # Only needed to launch these programs by voice
+   CHROME_PATH=C:/Program Files/Google/Chrome/Application/chrome.exe
+   BRAVE_PATH=path_to_brave.exe
+   DISCORD_PATH=path_to_discord.exe
+   VSCODIUM_PATH=path_to_vscodium.exe
 ```
 
 | Backend | Variable | Required |
