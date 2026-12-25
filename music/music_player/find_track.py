@@ -1,25 +1,8 @@
-
-def filter_by_category(
-        list_song: list[dict],
-        category: str,
-        value: str,
-    ) -> dict | None:
-
-
-    if not list_song or value is None:
-        return list_song
-
-    filtered = [
-        song
-        for song in list_song
-        if song[category] == value
-    ]
-
-    return filtered
-
+from parse.catalog_db import find_track_in_db
+from sqlite3 import Connection
 
 def find_track(
-        catalog: list[dict], 
+        catalog_conn: Connection,
         title: str,
         album: str, 
         artist: str
@@ -32,7 +15,7 @@ def find_track(
     the filtered candidates.
 
     Args:
-        catalog (list[dict]): List of dictionnary containing local music.
+        catalog_conn (Connection): Connection to the database.
         title (str): The title of the track to find, or `None` if not provided.
         album (str): The album of the track to find, or `None` if not provided.
         artist (str): The artist of the track to find, or `None` if not provided.
@@ -42,14 +25,16 @@ def find_track(
         to the request
     """
 
-    candidates = filter_by_category(catalog, 'artist', artist)
-    candidates = filter_by_category(candidates, 'album', album)
-    candidates = filter_by_category(candidates, 'title', title)
+    if not title and not album and not artist:
+        return None
 
-    if title and candidates:
-        #if the title is requested, return only the first song
-        return candidates[:1]
+    candidates = find_track_in_db(catalog_conn, title, album, artist)
 
     if candidates:
-        return candidates
+        if title:
+            #if the title is requested, return only the first song
+            return candidates[:1]
+        else:
+            return candidates
+
     return None

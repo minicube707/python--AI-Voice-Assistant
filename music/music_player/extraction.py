@@ -11,10 +11,12 @@ normalization, keyword matching, noise removal, and metadata completion.
 import random
 import re
 
+from sqlite3 import Connection
 from rapidfuzz import fuzz, process
 
 from music.music_player.find_track import find_track
 from nlp.command import Command
+from parse.catalog_db import get_all_songs, get_distinct_with_key, filter_catalog_by_context_with_key
 
 THRESOLD_SCORE = 75
 
@@ -75,31 +77,6 @@ NOISE_PATTERN = re.compile(rf"\b(?:{'|'.join(NOISE_WORD)})\b")
 # Other ways to ask for music. Only removed at the beginning of the sentence,
 # so that a title containing one of these words is left untouched.
 LEADING_REQUEST = re.compile(r"^(je veux ecouter|peux tu mettre|passe)\b")
-
-
-def create_unique_list(catalog: list[dict], key: str) -> list[str]:
-    """Creates a list of unique item from the sorted music catalog.
-
-    The catalog is expected to be sorted. Consecutive duplicate
-    item are ignored while preserving the order in which item appear.
-
-    Args:
-        catalog (list[dict]): List of dictionnary containing local music.
-
-    Returns:
-        list[str]: A list of unique item in catalog order.
-    """
-
-    unique_list = []
-    last_value = None
-
-    for e in catalog:
-        value = e[key]
-        if value != last_value:
-            unique_list.append(value)
-            last_value = value
-
-    return unique_list
 
 
 def remove_word(sentence: list[str], delete_words: list[str]):
@@ -287,7 +264,7 @@ def get_best_matching(
 
 
 def refine_with_catalog(
-        catalog: list[dict],
+        catalog_conn: Connection,
         title: str, 
         album: str,
         artist: str,
@@ -302,7 +279,7 @@ def refine_with_catalog(
     The best matches are then selected to determine the most likely title, album and artist.
 
     Args:
-        catalog (list[dict]): List of dictionnary containing local music.
+        catalog_conn (Connection): Connection to the database
         title (str): The title of the track to find.
         album (str): The album of the track to find.
         artist (str): The artist of the track to find.
@@ -311,13 +288,9 @@ def refine_with_catalog(
 
     Returns:
         tuple[str, str, str]: The refined extraction result containing `title`,
-            `album` and `artist` when a catalog match is found, 
-            or the original extraction if no catalog is available
+            `album` and `artist` when a catalog match is found
     """
     
-    if not catalog:
-        return title, album, artist
-
     # What the user explicitly asked for ("la chanson", "l'album", "le groupe"),
     # None when the sentence does not say it.
     if title is not None:
@@ -337,12 +310,11 @@ def refine_with_catalog(
     # 1. Resolve the context first (artist or album): once it is known,
     #    the requested item only has to be searched among its tracks.
     context_type, context_value = None, None
-    scope = catalog
 
     if context_item:
-        albums = _unique_values(catalog, "album") if context_kind != "artist" else []
-        artists = create_unique_list(catalog, "artist") if context_kind != "album" else []
-
+        albums = get_distinct_with_key(catalog_conn, "album") if context_kind != "artist" else []
+        artists = get_distinct_with_key(catalog_conn, "artist") if context_kind != "album" else []
+            
         best_album, best_artist = get_best_matching(albums, artists, context_item)
 
         if best_album[1] > THRESOLD_SCORE and best_album[1] > best_artist[1]:
@@ -350,19 +322,16 @@ def refine_with_catalog(
         elif best_artist[1] > THRESOLD_SCORE and best_artist[1] > best_album[1]:
             context_type, context_value = "artist", best_artist[0]
 
-        if context_type:
-            scope = [e for e in catalog if e[context_type] == context_value]
-
     # 2. Resolve the requested item (title or album), only among the kinds
     #    the user asked for.
     requested_type, requested_value = None, None
 
     if requested_item:
-        threshold = THRESOLD_SCORE if scope is catalog else SCOPED_THRESOLD_SCORE
+        threshold = THRESOLD_SCORE if not context_type else SCOPED_THRESOLD_SCORE
 
-        titles = [e["title"] for e in scope] if requested_kind != "album" else []
-        albums = _unique_values(scope, "album") if requested_kind != "title" else []
-
+        titles = filter_catalog_by_context_with_key(catalog_conn, 'title', context_type, context_value) if requested_kind != "album" else []
+        albums = filter_catalog_by_context_with_key(catalog_conn, 'album', context_type, context_value) if requested_kind != "title" else []
+    
         best_title, best_album = get_best_matching(titles, albums, requested_item)
 
         if best_title[1] > threshold and best_title[1] >= best_album[1]:
@@ -385,12 +354,6 @@ def refine_with_catalog(
         album, artist = context_value, None
 
     return title, album, artist
-
-
-def _unique_values(catalog: list[dict], key: str) -> list[str]:
-    """Return the distinct non-empty values of `key`, in catalog order."""
-
-    return list(dict.fromkeys(e[key] for e in catalog if e[key]))
 
 
 def update_item(
@@ -454,7 +417,7 @@ def shuffle_library(catalog: list[dict]) -> Command:
     )
 
 
-def extract_play_music(catalog: list[dict], sentence: str) -> Command:
+def extract_play_music(catalog_conn: Connection, sentence: str) -> Command:
     """Extracts music information from a sentence.
 
     The function removes command keywords, and attempts
@@ -463,7 +426,7 @@ def extract_play_music(catalog: list[dict], sentence: str) -> Command:
     remaining words.
 
     Args:
-        catalog (list[dict]): List of dictionnary containing local music.
+        catalog_conn (Connection): Connection to the database
         sentence (str): The input sentence containing music information.
 
     Returns:
@@ -501,17 +464,17 @@ def extract_play_music(catalog: list[dict], sentence: str) -> Command:
 
     # No title, album or artist named ("mets de la musique"): shuffle everything
     if not any((title, album, artist, requested_item, context_item)):
-        return shuffle_library(catalog)
+        return shuffle_library(get_all_songs(catalog_conn))
 
     title, album, artist = refine_with_catalog(
-        catalog,
+        catalog_conn,
         title,
         album,
         artist,
         requested_item,
         context_item)
 
-    list_song = find_track(catalog, title, album, artist)
+    list_song = find_track(catalog_conn, title, album, artist)
 
     type_playing, requested_item, type_source, context_item = update_item(title, album, artist)
 

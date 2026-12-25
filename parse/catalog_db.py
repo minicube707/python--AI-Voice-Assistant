@@ -1,8 +1,9 @@
 """SQLite storage of the music catalog: the only module that contains SQL."""
 
 import os
+
 import sqlite3
-from contextlib import closing
+import itertools
 from pathlib import Path
 
 MUSIC_TABLE = "MusicCatalogDB"
@@ -72,11 +73,75 @@ def count_songs(conn: sqlite3.Connection) -> int:
     return conn.execute(f"SELECT COUNT(*) FROM {MUSIC_TABLE}").fetchone()[0]
 
 
-def load_songs(db_path: str | Path) -> list[dict]:
-    """Return every song of the catalog, or an empty list if it does not exist."""
-    if not Path(db_path).is_file():
-        return []
+def get_all_songs(conn: sqlite3.Connection) -> list[dict]:
+    """Return every song of the catalog."""
 
-    with closing(sqlite3.connect(db_path)) as conn:
+    conn.row_factory = sqlite3.Row
+    return [dict(row) for row in conn.execute(SELECT_SONGS)]
+
+
+def get_distinct_with_key(conn: sqlite3.Connection, key: str):
+    result = conn.execute(f"""
+        SELECT DISTINCT {key}
+        FROM {MUSIC_TABLE}
+        WHERE {key} IS NOT NULL
+    """).fetchall()
+
+    return list(itertools.chain(*result))
+
+def filter_catalog_by_context_with_key(conn: sqlite3.Connection, key: str, context_type: str, context_value: str):
+
+    condition = f"WHERE {key} IS NOT NULL"
+    params = {}
+
+    if context_type is not None and context_value is not None:
+        condition += f" AND {context_type} = :context_value"
+        params["context_value"] = context_value
+
+    result = conn.execute(f"""
+        SELECT DISTINCT {key}
+        FROM {MUSIC_TABLE}
+        {condition}
+        ORDER BY {key}
+    """, params).fetchall()
+
+    return list(itertools.chain(*result))
+
+
+def find_track_in_db(
+    conn: sqlite3.Connection,
+    title: str | None = None,
+    album: str | None = None,
+    artist: str | None = None
+):
+    conditions = []
+    params = {}
+
+    if title is not None:
+        conditions.append("title = :title")
+        params["title"] = title
+
+    if album is not None:
+        conditions.append("album = :album")
+        params["album"] = album
+
+    if artist is not None:
+        conditions.append("artist = :artist")
+        params["artist"] = artist
+
+    query = f"SELECT * FROM {MUSIC_TABLE}"
+
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+
+    previous_row_factory = conn.row_factory
+
+    try:
         conn.row_factory = sqlite3.Row
-        return [dict(row) for row in conn.execute(SELECT_SONGS)]
+        result = conn.execute(query, params).fetchall()
+        result = [dict(row) for row in result]
+    finally:
+        conn.row_factory = previous_row_factory
+
+    return result
+

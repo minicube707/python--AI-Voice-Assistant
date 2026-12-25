@@ -16,6 +16,7 @@ Pipeline :
 
 from __future__ import annotations
 
+import os
 import logging
 
 from audio.microphone import Microphone
@@ -146,32 +147,40 @@ class VoiceAssistant:
         """
         Initialize NLP Engine.
         """
-
+    
         engine_name = self.cfg["nlp"]["engine"]
         music_controls_intent = self.cfg["nlp"].get("music_controls_intent", "rules")
         self.logger.info("Loading NLP Engine: %s", engine_name)
 
+        catalog_path=self.cfg["music_library"]["catalog_path"]
+
+        if not catalog_path:
+            raise ValueError("Error: catalog path not set")
+
+        if not os.path.exists(catalog_path):
+            raise ValueError("Error: cannot access to the music folder")
+
         if engine_name == "rules":
             self.nlp_engine = RulesEngine(
-                catalog_path=self.cfg["music_library"]["catalog_path"],
+                catalog_path=catalog_path,
                 music_controls_intent=music_controls_intent,
             )
 
         elif engine_name == "zeroshot":
             self.nlp_engine = ZeroShotIntentEngine(
-                catalog_path=self.cfg["music_library"]["catalog_path"],
+                catalog_path=catalog_path,
                 music_controls_intent=music_controls_intent,
             )
 
         elif engine_name == "laya":
             self.nlp_engine = LayaEngine(
-                catalog_path=self.cfg["music_library"]["catalog_path"],
+                catalog_path=catalog_path,
                 music_controls_intent=music_controls_intent,
             )
         
         elif engine_name == "neural":
             self.nlp_engine = NeuralEngine(
-                catalog_path=self.cfg["music_library"]["catalog_path"],
+                catalog_path=catalog_path,
                 music_controls_intent=music_controls_intent,
             )
 
