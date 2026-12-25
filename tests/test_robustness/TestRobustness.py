@@ -14,9 +14,8 @@ from music.music_controls.neural import MODEL_PATH as CONTROLS_MODEL
 from nlp.command import Command
 from nlp.neural.neural import NeuralEngine
 from nlp.neural.training import MODEL_PATH as INTENT_MODEL
-from nlp.rules.rules import RulesEngine
 
-from tests.helpers import fake_audio, fake_tts
+from tests.helpers import engine_with_catalog, fake_audio, fake_tts, memory_catalog
 from tests.test_music.catalog import CATALOG
 
 ALLOWED_STATUS = {"ok", "error", "not_found", "intent not supported"}
@@ -58,10 +57,12 @@ class TestRobustness(unittest.TestCase):
     DISPLAY_RESULTS = False
 
     def engines(self):
-        yield "rules", RulesEngine()
+        yield "rules", engine_with_catalog(self, CATALOG)
 
         if INTENT_MODEL.exists() and CONTROLS_MODEL.exists():
-            yield "neural", NeuralEngine(music_controls_intent="neural")
+            yield "neural", engine_with_catalog(
+                self, CATALOG, NeuralEngine, music_controls_intent="neural"
+            )
 
     def fail_if_any(self, failures: dict):
         if failures:
@@ -82,7 +83,7 @@ class TestRobustness(unittest.TestCase):
     def test_understand_always_returns_a_command(self):
         for name, engine in self.engines():
             for catalog_name, catalog in (("catalog", CATALOG), ("empty catalog", [])):
-                engine.catalog = catalog
+                engine.catalog_conn = memory_catalog(self, catalog)
                 failures = {}
 
                 for sentence in EDGE_SENTENCES + random_sentences():
@@ -107,7 +108,6 @@ class TestRobustness(unittest.TestCase):
         agent.call_agent.return_value = "answer"
 
         for name, engine in self.engines():
-            engine.catalog = CATALOG
             failures = {}
 
             for sentence in EDGE_SENTENCES + random_sentences():

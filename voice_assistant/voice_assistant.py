@@ -158,7 +158,7 @@ class VoiceAssistant:
             raise ValueError("Error: catalog path not set")
 
         if not os.path.exists(catalog_path):
-            raise ValueError("Error: cannot access to the music folder")
+            raise ValueError("Error: catalog not found, run: uv run main.py --parse")
 
         if engine_name == "rules":
             self.nlp_engine = RulesEngine(
@@ -398,5 +398,7 @@ class VoiceAssistant:
         """
 
         self.logger.info("Stopping Voice Assistant...")
+
+        self.nlp_engine.close()
 
         self.logger.info("Voice Assistant stopped.")

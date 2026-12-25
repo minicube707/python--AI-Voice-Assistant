@@ -9,10 +9,9 @@ from langchain.messages import AIMessageChunk, ToolMessage
 from ai_agent.ai_agent import AIAgent
 from handle.handler_command import handler_command
 from nlp.command import Command
-from nlp.rules.rules import RulesEngine
 from voice_assistant.voice_assistant import VoiceAssistant
 
-from tests.helpers import fake_audio, fake_tts
+from tests.helpers import engine_with_catalog, fake_audio, fake_tts
 from tests.test_music.catalog import CATALOG
 
 
@@ -24,8 +23,7 @@ class TestHandler(unittest.TestCase):
         self.player = fake_audio(self)
         self.tts = fake_tts()
         self.agent = Mock()
-        self.engine = RulesEngine()
-        self.engine.catalog = CATALOG
+        self.engine = engine_with_catalog(self, CATALOG)
 
     def say(self, sentence):
         command = self.engine.understand(sentence)
@@ -204,6 +202,7 @@ class TestMainLoop(unittest.TestCase):
         self.assistant = VoiceAssistant.__new__(VoiceAssistant)
         self.assistant.logger = Mock()
         self.assistant.player = Mock(_is_playing=False)
+        self.assistant.nlp_engine = Mock()
 
         patch("voice_assistant.voice_assistant.activation_sound").start()
         patch("builtins.print").start()

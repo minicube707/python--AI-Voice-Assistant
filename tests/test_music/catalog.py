@@ -63,6 +63,6 @@ CATALOG = [
         "album": "album4",
         "artist": "artist2",
         "track_number": 1,
-        "path": "path/music1",
+        "path": "path/music7",
     },
 ]

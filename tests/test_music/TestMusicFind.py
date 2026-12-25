@@ -3,8 +3,8 @@ import inspect
 import unittest
 
 from nlp.utils import normalize
-from nlp.rules.rules import RulesEngine
 
+from tests.helpers import engine_with_catalog
 from tests.test_music.assert_command_equal import assert_command_equal
 from tests.test_music.catalog import CATALOG
 from tests.test_music.utils import expected_command, songs_from_catalog, debug_result
@@ -13,10 +13,8 @@ class TestMusicFind(unittest.TestCase):
 
     DISPLAY_RESULTS = False
 
-    @classmethod
-    def setUpClass(cls):
-        cls.engine = RulesEngine()
-        cls.engine.catalog = CATALOG
+    def setUp(self):
+        self.engine = engine_with_catalog(self, CATALOG)
 
     def test_all(self):
         tests = [

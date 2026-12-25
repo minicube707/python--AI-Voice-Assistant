@@ -24,10 +24,10 @@ class TestIntentTriggers(unittest.TestCase):
                     self.assertEqual(detected, intent)
 
     def test_rules_triggers(self):
-        self.check_engine(RulesEngine())
+        self.check_engine(RulesEngine(catalog_path=":memory:"))
 
     @unittest.skipUnless(
         MODEL_PATH.exists(), "run: python main.py --train intents"
     )
     def test_neural_triggers(self):
-        self.check_engine(NeuralEngine())
+        self.check_engine(NeuralEngine(catalog_path=":memory:"))
