@@ -5,7 +5,7 @@ import unittest
 
 from music.music_player.extraction import extract_play_music, find_value
 
-from tests.helpers import memory_catalog
+from tests.helpers import engine_with_catalog, memory_catalog
 from tests.test_music.catalog import CATALOG
 
 REAL_NAMES = [
@@ -48,6 +48,36 @@ class TestPlayExtraction(unittest.TestCase):
             [song["track_number"] for song in command.argument["list_song"]],
             [1, 2, 3],
         )
+
+    def test_replay_variations(self):
+        for sentence in (
+            "Encore", "Encore une fois", "Encore cette chanson", "Remets-la",
+            "Remets-moi ça, s'il te plaît", "Rejoue ce morceau", "Relance la chanson",
+            "Peux-tu remettre la musique ?", "Tu peux répéter ?", "Recommence",
+            "Je veux réécouter la dernière chanson", "Joue-la à nouveau",
+            "De nouveau", "Mets la même chose encore une fois",
+            "On rejoue la dernière chanson.", "On remet la dernière chanson.",
+            "On rejoue la dernière musique", "On remet la musique.",
+            "On remet cette chanson.", "On rejoue la musique.",
+            "Allez, on peut remettre celle d'avant",
+            "Remets la chanson que je viens d'écouter",
+        ):
+            with self.subTest(sentence=sentence):
+                command = engine_with_catalog(self, CATALOG).understand(sentence)
+
+                self.assertEqual(command.argument, {"replay": True})
+
+    def test_replay_verb_naming_a_song_plays_that_song(self):
+        for sentence in (
+            "remets la musique musique6", "rejoue musique6 de artist2",
+            "peux tu remettre la chanson musique6",
+            "on remet la musique musique6", "on peut rejouer musique6 de artist2",
+        ):
+            with self.subTest(sentence=sentence):
+                command = engine_with_catalog(self, CATALOG).understand(sentence)
+
+                self.assertEqual(command.status, "ok")
+                self.assertEqual(self.annonce(command)[1], "musique6")
 
     def test_title_and_artist_without_keyword(self):
         command = self.extract(CATALOG, "joue musique6 de artist2")

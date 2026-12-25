@@ -74,9 +74,52 @@ NOISE_WORD = [
 # Whole words only: "moi" must not be removed from inside "moins" or "mois"
 NOISE_PATTERN = re.compile(rf"\b(?:{'|'.join(NOISE_WORD)})\b")
 
+# Verbs asking to play something again ("remets", "rejouer", "relancez"...)
+REPLAY_VERBS = (
+    r"(?:remet(?:s|tre|tez)?|rejoue[rsz]?|relance[rsz]?"
+    r"|repete[rsz]?|recommence[rsz]?|reecoute[rsz]?)"
+)
+
+REPLAY_PATTERN = re.compile(
+    rf"\b(?:{REPLAY_VERBS}|encore|(?:a|de) nouveau|une (?:nouvelle|autre) fois)\b"
+)
+
+# Words which do not name anything: a replay request made only of these words
+# is about the last music played
+REPLAY_FILLERS = set("""
+    mets met mettre joue jouer passe ecouter ecoute
+    on tu vous je j peux peut pouvez pourrais veux veut voudrais aimerais
+    s il te plait stp merci
+    allez vas y bien donc alors juste euh
+    celle celui qu viens vient d avant tout a l heure
+    moi nous la le les l un une de du ce cet cette ces ca cela que
+    musique chanson titre morceau piste album artiste lecture
+    meme chose fois dernier derniere precedent precedente
+""".split())
+
 # Other ways to ask for music. Only removed at the beginning of the sentence,
 # so that a title containing one of these words is left untouched.
-LEADING_REQUEST = re.compile(r"^(je veux ecouter|peux tu mettre|passe)\b")
+LEADING_REQUEST = re.compile(
+    rf"^(?:je veux ecouter|peux tu mettre|passe"
+    rf"|(?:(?:on|peux tu|tu peux|on peut|je veux) )?{REPLAY_VERBS})\b"
+)
+
+
+def is_replay_request(sentence: str) -> bool:
+    """Tells whether the sentence asks to play the last music again.
+
+    "remets la chanson" is a replay, "remets la chanson Strad" is not: it
+    names something to play.
+
+    Args:
+        sentence (str): The normalized sentence.
+
+    Returns:
+        bool: True if the sentence is a replay request.
+    """
+
+    rest, found = REPLAY_PATTERN.subn(" ", sentence)
+    return found > 0 and all(word in REPLAY_FILLERS for word in rest.split())
 
 
 def remove_word(sentence: list[str], delete_words: list[str]):
@@ -433,13 +476,8 @@ def extract_play_music(catalog_conn: Connection, sentence: str) -> Command:
         Command: The command with instruction
     """
 
-    if "encore" == sentence or "remets" in sentence or "rejoue" in sentence:
-        return Command(
-        argument={
-            'replay': True,
-        },
-        status="ok"
-    )
+    if is_replay_request(sentence):
+        return Command(argument={'replay': True}, status="ok")
 
     #Remove the noisy world, that doesn't help to find the track
     sentence = NOISE_PATTERN.sub('', sentence)
