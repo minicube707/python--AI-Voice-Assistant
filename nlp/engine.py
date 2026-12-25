@@ -8,12 +8,12 @@ This is the cornerstone of the required modularity: the rest of the app
 (commands/, player/) only knows about `Command`, never the implementation
 that produced it.
 """
-import sqlite3
 from abc import ABC, abstractmethod
 from typing import Callable
 
 from nlp.command import Command
 from nlp.utils import normalize, apply_prefix_corrections
+from parse.catalog_db import connect_reader
 from music.music_player.extraction import extract_play_music
 from music.music_controls import create_music_controls_intent
 from reply.reply import extract_reply
@@ -37,7 +37,7 @@ class NLPEngine(ABC):
         catalog_path: str | None = None,
         music_controls_intent: str = "rules",
     ):
-        self.catalog_conn = sqlite3.connect(catalog_path, autocommit=False)
+        self.catalog_conn = connect_reader(catalog_path)
         self._intent_music_controls = create_music_controls_intent(
             music_controls_intent
         )
@@ -51,7 +51,8 @@ class NLPEngine(ABC):
             "launch_program": self._handle_launch_program,
         }
 
-    def __exit__(self):
+    def close(self):
+        """Close the connection to the catalog."""
         self.catalog_conn.close()
 
     @abstractmethod

@@ -53,6 +53,17 @@ def open_catalog(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+def connect_reader(db_path: str | Path) -> sqlite3.Connection:
+    """Connect to the catalog to search it.
+
+    With autocommit, no transaction stays open after a query, so the catalog
+    is never left locked for `--parse`.
+    """
+    conn = sqlite3.connect(db_path, autocommit=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
 def artist_folders(conn: sqlite3.Connection) -> set[str]:
     """Return the artist folders (first part of the paths) already stored."""
     return {Path(path).parts[0] for (path,) in conn.execute(f"SELECT path FROM {MUSIC_TABLE}")}
@@ -76,7 +87,6 @@ def count_songs(conn: sqlite3.Connection) -> int:
 def get_all_songs(conn: sqlite3.Connection) -> list[dict]:
     """Return every song of the catalog."""
 
-    conn.row_factory = sqlite3.Row
     return [dict(row) for row in conn.execute(SELECT_SONGS)]
 
 
@@ -84,14 +94,15 @@ def get_distinct_with_key(conn: sqlite3.Connection, key: str):
     result = conn.execute(f"""
         SELECT DISTINCT {key}
         FROM {MUSIC_TABLE}
-        WHERE {key} IS NOT NULL
+        WHERE {key} IS NOT NULL AND {key} != ''
+        ORDER BY {key}
     """).fetchall()
 
     return list(itertools.chain(*result))
 
 def filter_catalog_by_context_with_key(conn: sqlite3.Connection, key: str, context_type: str, context_value: str):
 
-    condition = f"WHERE {key} IS NOT NULL"
+    condition = f"WHERE {key} IS NOT NULL AND {key} != ''"
     params = {}
 
     if context_type is not None and context_value is not None:
@@ -129,19 +140,12 @@ def find_track_in_db(
         conditions.append("artist = :artist")
         params["artist"] = artist
 
-    query = f"SELECT * FROM {MUSIC_TABLE}"
+    query = f"SELECT title, album, artist, track_number, path FROM {MUSIC_TABLE}"
 
     if conditions:
         query += " WHERE " + " AND ".join(conditions)
 
-    previous_row_factory = conn.row_factory
+    query += " ORDER BY artist, album, track_number, path"
 
-    try:
-        conn.row_factory = sqlite3.Row
-        result = conn.execute(query, params).fetchall()
-        result = [dict(row) for row in result]
-    finally:
-        conn.row_factory = previous_row_factory
-
-    return result
+    return [dict(row) for row in conn.execute(query, params)]
 
