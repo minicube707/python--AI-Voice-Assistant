@@ -9,7 +9,11 @@ import shutil
 
 logger = logging.getLogger("ai_agent")
 
-def ensure_ollama_running(timeout: int = 10):
+def ensure_ollama_running(timeout: int = 60):
+    """Start the Ollama server if needed and wait until it answers.
+
+    The first start after a boot can take much longer than the next ones.
+    """
 
     url = "http://127.0.0.1:11434/api/tags"
 
@@ -22,7 +26,9 @@ def ensure_ollama_running(timeout: int = 10):
         pass
 
     # Start Ollama if necessary
-    subprocess.Popen(
+    logger.info("Starting Ollama...")
+
+    process = subprocess.Popen(
         ["ollama", "serve"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -30,22 +36,29 @@ def ensure_ollama_running(timeout: int = 10):
     )
 
     # Wait until the service is available
-    start_time = time.time()
+    start_time = time.monotonic()
 
-    while time.time() - start_time < timeout:
+    while time.monotonic() - start_time < timeout:
         try:
             response = requests.get(url, timeout=2)
             if response.status_code == 200:
+                logger.info("Ollama started in %.0f seconds.", time.monotonic() - start_time)
                 return
         except requests.RequestException:
             pass
 
+        # The process stopped by itself: no need to wait any longer
+        if process.poll() is not None:
+            error_msg = f"Ollama stopped while starting (exit code {process.returncode})."
+            logger.error(error_msg)
+            raise RuntimeError(error_msg)
+
         time.sleep(1)
 
-    error_msg = "Ollama did not start within the allotted time."
+    error_msg = f"Ollama did not start within {timeout} seconds."
 
-    logger.exception(error_msg)
-    raise Exception(error_msg)
+    logger.error(error_msg)
+    raise TimeoutError(error_msg)
 
 
 def get_docker_desktop_path():
