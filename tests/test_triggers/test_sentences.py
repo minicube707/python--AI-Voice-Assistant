@@ -10,6 +10,9 @@ TEST_SENTENCES = {
         "encore cette musique",
         "remets la musique",
         "peux tu mettre la musique",
+        "mets l album alive 2007",
+        "mets l album 1989",
+        "joue la chanson 7 years",
     ],
 
     "music_control": [
